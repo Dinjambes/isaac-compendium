@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Isaac Compendium — Fast Binding of Isaac Item Lookup</title>
+  <meta name="description" content="Ultra-fast, lightweight Binding of Isaac: Rebirth &amp; Repentance+ item, trinket, card, rune, and soul stone lookup with visual color &amp; pool filtering and live transformation tracking.">
+  <link rel="preconnect" href="https://static.wikia.nocookie.net" crossorigin>
+  <meta name="theme-color" content="#110f13">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Isaac">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1 class="brand-title">Isaac Compendium</h1>
+          <span class="brand-sub" id="dataset-meta">Repentance+ · Loading…</span>
+        </div>
+      </div>
+
+      <div class="search-wrap" role="search">
+        <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/>
+          <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <input
+          id="search-input"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search name, effect, quote, ID (e.g. brimstone, flight, 118, devil)…"
+          aria-label="Search Binding of Isaac items"
+        >
+        <button id="search-clear" class="icon-btn search-clear" type="button" title="Clear search (Esc)" aria-label="Clear search" hidden>&times;</button>
+        <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="run-toggle" class="btn btn-run" type="button" title="My Run &amp; Transformation Tracker (R)">
+          <span class="btn-label">My Run</span>
+          <span class="badge" id="run-count">0</span>
+        </button>
+        <button id="install-btn" class="btn btn-icon btn-install" type="button" title="Add to Home Screen" aria-label="Add to Home Screen">
+          <svg class="btn-svg" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 16.5l-1.15-1.05C4.75 11.75 2.5 9.7 2.5 6.95 2.5 4.8 4.2 3.2 6.3 3.2c1.25 0 2.45.6 3.2 1.55.75-.95 1.95-1.55 3.2-1.55 2.1 0 3.8 1.6 3.8 3.75 0 2.75-2.25 4.8-6.35 8.5L10 16.5z" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.2" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="cat-bar" aria-label="Item categories">
+      <div class="cat-tabs" id="cat-tabs" role="tablist">
+        <button class="cat-tab active" data-group="all" role="tab" aria-selected="true">All <span class="tab-count" data-count="all"></span></button>
+        <button class="cat-tab" data-group="active" role="tab" aria-selected="false">Active <span class="tab-count" data-count="active"></span></button>
+        <button class="cat-tab" data-group="passive" role="tab" aria-selected="false">Passive <span class="tab-count" data-count="passive"></span></button>
+        <button class="cat-tab" data-group="trinket" role="tab" aria-selected="false">Trinkets <span class="tab-count" data-count="trinket"></span></button>
+        <button class="cat-tab" data-group="card" role="tab" aria-selected="false">Cards <span class="tab-count" data-count="card"></span></button>
+        <button class="cat-tab" data-group="rune" role="tab" aria-selected="false">Runes &amp; Souls <span class="tab-count" data-count="rune"></span></button>
+      </div>
+
+      <div class="view-controls">
+        <button id="filters-toggle" class="btn btn-ghost btn-sm" type="button" aria-expanded="true" aria-controls="filter-panel">
+          Filters <span class="badge badge-subtle" id="active-filter-count" hidden>0</span>
+        </button>
+        <label class="sr-only" for="sort-select">Sort items</label>
+        <select id="sort-select" class="select-sm" title="Sort items">
+          <option value="default">Sort: Default</option>
+          <option value="quality-desc">Quality: High → Low</option>
+          <option value="quality-asc">Quality: Low → High</option>
+          <option value="name-asc">Name: A → Z</option>
+          <option value="id-asc">ID: Low → High</option>
+        </select>
+        <div class="segmented" role="group" aria-label="View mode">
+          <button class="seg-btn active" data-view="grid" type="button" title="Icon Grid (G)">Grid</button>
+          <button class="seg-btn" data-view="cards" type="button" title="Detailed Cards (C)">Cards</button>
+          <button class="seg-btn" data-view="list" type="button" title="Full List (L)">List</button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="subcat-bar" id="subcat-bar" hidden></div>
+  </header>
+
+  <section class="filter-panel" id="filter-panel" aria-label="Advanced filters">
+    <div class="filter-panel-inner">
+      <div class="filter-group">
+        <span class="filter-label">Quality</span>
+        <div class="quality-pills" id="quality-pills">
+          <button class="q-pill q4" data-q="4" type="button" title="Quality 4">Q4</button>
+          <button class="q-pill q3" data-q="3" type="button" title="Quality 3">Q3</button>
+          <button class="q-pill q2" data-q="2" type="button" title="Quality 2">Q2</button>
+          <button class="q-pill q1" data-q="1" type="button" title="Quality 1">Q1</button>
+          <button class="q-pill q0" data-q="0" type="button" title="Quality 0">Q0</button>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="pool-select">Item Pool</label>
+        <select id="pool-select" class="select-sm">
+          <option value="">All Pools</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="transform-select">Transformation</label>
+        <select id="transform-select" class="select-sm">
+          <option value="">All Sets</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label" for="dlc-select">Expansion</label>
+        <select id="dlc-select" class="select-sm">
+          <option value="">All DLCs</option>
+        </select>
+      </div>
+
+      <div class="filter-group filter-group-colors">
+        <span class="filter-label">Color</span>
+        <div class="color-swatches" id="color-swatches" role="group" aria-label="Filter by color"></div>
+      </div>
+
+      <button id="reset-filters" class="btn btn-ghost btn-sm reset-btn" type="button" hidden>Reset</button>
+    </div>
+  </section>
+
+  <div class="status-bar">
+    <div class="status-left">
+      <span id="results-summary">Loading items…</span>
+      <div class="active-chips" id="active-chips"></div>
+    </div>
+    <div class="status-right">
+      <span class="tip-text">Hover to preview · Click to pin · <kbd>Shift</kbd>+Click to add to Run</span>
+    </div>
+  </div>
+
+  <main class="workspace" id="workspace">
+    <section class="catalog-pane" aria-label="Items list">
+      <div id="items-container" class="items-grid" data-view="grid" role="list"></div>
+      <div id="empty-state" class="empty-state" hidden>
+        <p class="empty-title">No items match those filters.</p>
+        <p class="empty-sub">Try clearing a color swatch, pool filter, or search term.</p>
+        <button id="empty-reset" class="btn btn-primary" type="button">Reset All Filters</button>
+      </div>
+    </section>
+
+    <aside class="inspector-pane" id="inspector-pane" aria-label="Item inspector">
+      <div class="inspector-card" id="inspector-card">
+        <div class="inspector-empty">
+          <div class="inspector-placeholder-icon" aria-hidden="true">?</div>
+          <h2>Item Inspector</h2>
+          <p>Hover any sprite in the grid for an instant readout, or click an item to pin it here and access its wiki page, pools, and console spawn code.</p>
+          <div class="shortcut-list">
+            <div><kbd>/</kbd> Focus search</div>
+            <div><kbd>G</kbd> <kbd>C</kbd> <kbd>L</kbd> Switch view</div>
+            <div><kbd>Shift</kbd>+Click Add to Run</div>
+            <div><kbd>Esc</kbd> Unpin / Clear</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer" role="contentinfo">
+    <div class="footer-inner">
+      <div class="footer-legal">
+        <p>The content of this page comes from <a href="https://bindingofisaacrebirth.wiki.gg/wiki/Binding_of_Isaac:_Rebirth_Wiki" target="_blank" rel="noopener noreferrer">The Binding of Isaac: Rebirth Wiki (wiki.gg)</a> and icons from the <a href="https://bindingofisaacrebirth.fandom.com/wiki/Binding_of_Isaac:_Rebirth_Wiki" target="_blank" rel="noopener noreferrer">Fandom Wiki</a>.</p>
+        <p>Wiki content is available under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a> / <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a> unless otherwise noted.</p>
+        <p>Game content and materials are trademarks and copyrights of their respective publisher and its licensors. All rights reserved.</p>
+      </div>
+      <div class="footer-actions">
+        <button id="theme-toggle" class="btn btn-sm btn-theme" type="button" title="Toggle Dark Basement / Parchment theme" aria-label="Toggle color theme">
+          <span id="theme-icon" aria-hidden="true">☀</span>
+          <span id="theme-label">Light Mode</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile detail modal -->
+  <div class="modal-backdrop" id="mobile-modal" hidden role="dialog" aria-modal="true" aria-label="Item details">
+    <div class="modal-sheet">
+      <button class="modal-close" id="mobile-modal-close" type="button" aria-label="Close details">&times;</button>
+      <div id="mobile-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Add to Home Screen modal -->
+  <div class="modal-backdrop" id="install-modal" hidden role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="modal-sheet install-sheet">
+      <button class="modal-close" id="install-modal-close" type="button" aria-label="Close">&times;</button>
+      <div class="install-body">
+        <div class="install-head">
+          <img class="install-app-icon" src="icons/icon.svg" alt="Isaac Compendium icon" width="52" height="52">
+          <div>
+            <h2 id="install-modal-title">Add to Home Screen</h2>
+            <p class="install-sub">Pin Isaac Compendium as a quick-launch icon on your phone.</p>
+          </div>
+        </div>
+        <div id="install-steps" class="install-steps"></div>
+        <div class="install-actions">
+          <button id="install-native-btn" class="btn btn-primary btn-full" type="button" hidden>Install App Now</button>
+          <button id="install-copy-url" class="btn btn-ghost btn-full" type="button">Copy Page Link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Run & Transformations slide-over drawer -->
+  <div class="drawer-backdrop" id="run-drawer-backdrop" hidden></div>
+  <aside class="run-drawer" id="run-drawer" hidden aria-label="My Run and Transformation Tracker">
+    <div class="drawer-header">
+      <div>
+        <h2>My Run Tracker</h2>
+        <p class="drawer-sub">Track pickups &amp; live transformation progress</p>
+      </div>
+      <button class="icon-btn" id="run-drawer-close" type="button" aria-label="Close run tracker">&times;</button>
+    </div>
+
+    <div class="drawer-section">
+      <div class="drawer-section-head">
+        <h3>Transformations</h3>
+        <span class="muted-xs" id="run-tr-summary">0 active</span>
+      </div>
+      <div id="run-transforms" class="run-transforms"></div>
+    </div>
+
+    <div class="drawer-section drawer-items-section">
+      <div class="drawer-section-head">
+        <h3>Collected Items (<span id="run-drawer-count">0</span>)</h3>
+        <button id="run-clear" class="btn btn-danger-ghost btn-xs" type="button">New Run</button>
+      </div>
+      <div id="run-items-list" class="run-items-list"></div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
